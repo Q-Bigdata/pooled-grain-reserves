@@ -34,8 +34,9 @@ for _, r in s.iterrows():
     reach = (r.vFull - r.vChan) / gain if gain > 1e-9 else np.nan
     direc = "--" if r.totSO < 1e-9 else ("+" if r.totNE > r.totSO + 1e-9 else "$-$")
     L = r.L if r.vSO > 1e-9 else np.nan
+    mark = "" if r.convV and r.conv_fixed_sigma else r"$^{\dagger}$"
     rows.append(f"{pretty(r.variant)} & {f(r.vNE)} & {f(r.vSO)} & {f(100*L,1)} & {direc} & {f(r.vChan)} & {f(r.vFull)} & "
-                f"{f(100*reach,0)} & {f(r.sigma_u)} & {f(100*r.vVolSig/r.vFull,1)} & {f(r.regret_fixed_pct,1)} \\\\")
+                f"{f(100*reach,0)} & {f(r.sigma_u)} & {f(100*r.vVolSig/r.vFull,1)} & {f(r.regret_fixed_pct,1)}{mark} \\\\")
 hdr = (r"\begin{tabular}{@{}lrrrcrrrrrr@{}}" "\n\\toprule\n"
        r"Specification & \multicolumn{2}{c}{National} & $L$ (\%) & Dir. & \multicolumn{2}{c}{Pool} & Reach & $\sigma^*$ & Capt. & Regret \\"
        "\n" r"\cmidrule(lr){2-3}\cmidrule(lr){6-7}" "\n"

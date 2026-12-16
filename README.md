@@ -25,7 +25,11 @@ For a quick output check, open `output/results.json`. The baseline keys `vNE`, `
 
 ## Uniform-payment checks
 
-The payment search compares trial solutions that stop within 500 sweeps and pass a maximum best-response residual of `1e-10` Mt. It combines bounded search with a 0.005 price-unit grid and local refinement of sampled peaks. The reported payment gives the highest value among the certified trials. The regression tests cover the two-cycle at the China coverage boundary in the eight-economy full-reach case and the zero-pledge plateau in the channel-constrained baseline. In `output/sensitivity.csv`, `brV` and `brVChan` record the residuals at the selected payments, `rejected_sigma` and `rejected_sigma_chan` count excluded trials, and `conv_fixed_sigma` identifies valid fixed-payment comparisons. A fixed-payment trial without a certificate leaves the value and regret cells blank.
+Every uniform-payment comparison in Table 2 uses an epsilon-Nash tolerance of US$1 per member per year. For each member, the code holds other pledges fixed and checks all feasible kinks and stationary points of its piecewise quadratic private cost. It converts the largest saving to annual dollars using 335 dollars per tonne and one million tonnes per Mt. System value excludes transfers.
+
+Bounded search, a 0.005-unit grid and local refinement compare payments over [-0.15, 0.4]. The search and the fixed baseline payment start at the coordinated profile and use up to 500 sweeps. For a repeated two-cycle, both endpoints must pass the payoff test. The lower system value is used consistently for ranking and regret. Regret is 100 times one minus the ratio of fixed to reoptimized value.
+
+In the eight-economy full-reach case, the selected payment is about 0.06007 price units. Keeping the six-economy payment gives 1.0% regret at table precision for all four endpoint combinations. In `output/sensitivity.csv`, the three `max_gain` columns give the largest unilateral saving in dollars. The convergence and residual fields describe the iteration separately. The `regret_min_pct` and `regret_max_pct` columns show the endpoint comparisons. The `rejected_sigma` columns count excluded payment trials.
 
 ## License
 

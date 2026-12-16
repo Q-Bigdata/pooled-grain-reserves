@@ -243,6 +243,57 @@ def check(info, what):
                            f"best-response residual={info['br_residual']:.2e})")
 
 
+EPSILON_USD = 1.0
+
+
+def deviation_gains(eco, B, r, sigma):
+    """Maximum annual saving in USD for each member at a uniform payment.
+    Enumerate all kinks and stationary points directly from the cost coefficients.
+    The last interval is unbounded above. Fixed dues cancel in each comparison.
+    """
+    hp = eco.h - sigma
+    gains = []
+    for i in range(eco.N):
+        col = B[:, i]
+        raw = eco.m - B @ r + col * r[i]
+        cuts = np.divide(raw, col, out=np.zeros_like(raw), where=col > 0)
+        knots = sorted({0.0, *cuts[cuts > 0], eco.m[i]})
+        candidates = knots + [r[i]]
+        for lo, hi in zip(knots, knots[1:] + [np.inf]):
+            # Within this interval z(t) = a - d*t.
+            active = (cuts > lo) | ((col == 0) & (raw > 0))
+            a, d = raw * active, col * active
+            weight = eco.p[i] * (1 - eco.alpha)
+            curvature = eco.c[i] + 2 * weight * d[i] * (eco.K[i] @ d)
+            slope = hp[i] - weight * (d[i] * (eco.s[i] + eco.K[i] @ a) + a[i] * (eco.K[i] @ d))
+            if lo < eco.m[i]:
+                slope -= eco.p[i] * eco.alpha
+            if curvature > 0 and lo < -slope / curvature < hi:
+                candidates.append(-slope / curvature)
+        costs = rm._own_cost_vec(eco, i, np.array(candidates), eco.m - raw, col, eco.c, hp)
+        gains.append((costs[len(knots)] - costs.min()) * PRICE * 1e6)
+    return np.array(gains)
+
+
+def payment_trial(eco, B, sigma, warm=None):
+    """Apply the same payoff test at optimized and fixed payments.
+    For a two-cycle, require both endpoints to pass and rank by the lower value.
+    """
+    hp = eco.h - sigma
+    r, info = rm.nash(eco, B, h_priv=hp, r0=warm, maxit=500)
+    profiles = [(r, info)]
+    if info["termination"] == "two_cycle":
+        profiles.append(rm.nash(eco, B, h_priv=hp, r0=r, maxit=1))
+    gains = np.array([deviation_gains(eco, B, x, sigma) for x, _ in profiles])
+    values = np.array([val(eco, x, B) for x, _ in profiles])
+    worst = float(gains.max())
+    valid = bool(np.isfinite(values).all() and np.isfinite(worst) and worst <= EPSILON_USD)
+    k = int(values.argmin())
+    details = dict(info, epsilon_pass=valid, max_gain_usd=worst, high_value=float(values.max()),
+                   br_residual=max(item["br_residual"] for _, item in profiles))
+    return profiles[k][0], details, float(values[k]) if valid else None
+
+
 def best_uniform_sigma(eco, B, warm):
     """Search for the highest-value uniform payment among certified trial equilibria."""
     bounds = (-0.15, 0.4)
@@ -250,8 +301,7 @@ def best_uniform_sigma(eco, B, warm):
 
     def score(sigma):
         if sigma not in cache:
-            pledges, info = rm.nash(eco, B, h_priv=eco.h - sigma, r0=warm, maxit=500)
-            value = val(eco, pledges, B) if certified(info) else None
+            pledges, info, value = payment_trial(eco, B, sigma, warm)
             cache[sigma] = (pledges, info, value)
         value = cache[sigma][2]
         # A bounded, order-preserving score puts failed trials outside the valid range.
@@ -294,6 +344,9 @@ def analyze(spec, full_output=False):
                totNE=1000 * rNE.sum(), totSO=1000 * rSO.sum(), totChan=1000 * eC.sum(), totFull=1000 * eF.sum(),
                convNE=infN["converged"], brNE=infN["br_residual"], convV=full_info["converged"],
                brV=full_info["br_residual"], brVChan=channel_info["br_residual"],
+               payment_stop=full_info["termination"], max_gain_usd=full_info["max_gain_usd"],
+               max_gain_chan_usd=channel_info["max_gain_usd"], vVolSig_high=full_info["high_value"],
+               payment_stop_chan=channel_info["termination"],
                rejected_sigma=full_info["uncertified_trials"], rejected_sigma_chan=channel_info["uncertified_trials"],
                satFull=",".join(eco.names[j] for j in np.where(eco.m - Bf @ eF <= 1e-9)[0]))
     out["L"] = (out["vSO"] - out["vNE"]) / out["vSO"] if out["vSO"] > 1e-12 else np.nan
@@ -576,14 +629,19 @@ def main(make_figures=True):
     srows = []
     for lab, ch in variants:
         spec = dict(BASE, **ch)
-        o = analyze(spec)
-        eco_v, W_v = make(spec); Bf_v = rm.B_pool(W_v, spec["eta"], "full")
-        eFix, fixed_info = rm.nash(eco_v, Bf_v, h_priv=eco_v.h - R["sigma_u"])
-        fixed_certified = certified(fixed_info)
-        o["conv_fixed_sigma"] = fixed_certified
+        o, detail = analyze(spec, full_output=True)
+        _, fixed_info, fixed = payment_trial(detail["eco"], detail["Bf"], R["sigma_u"], detail["eF"])
+        if fixed is None:
+            raise RuntimeError(f"Fixed payment fails the payoff test for {lab}")
+        o["conv_fixed_sigma"] = fixed_info["converged"]
+        o["fixed_stop"] = fixed_info["termination"]
         o["br_fixed_sigma"] = fixed_info["br_residual"]
-        o["v_fixed_sigma"] = val(eco_v, eFix, Bf_v) if fixed_certified else np.nan
-        o["regret_fixed_pct"] = 100 * (o["vVolSig"] - o["v_fixed_sigma"]) / o["vVolSig"]
+        o["max_gain_fixed_usd"] = fixed_info["max_gain_usd"]
+        o["v_fixed_sigma"] = fixed
+        o["v_fixed_high"] = fixed_info["high_value"]
+        o["regret_fixed_pct"] = 100 * (1 - fixed / o["vVolSig"])
+        o["regret_min_pct"] = 100 * (1 - o["v_fixed_high"] / o["vVolSig"])
+        o["regret_max_pct"] = 100 * (1 - fixed / o["vVolSig_high"])
         srows.append(dict(variant=lab, **o)); log("variant:", lab, round(o["vNE"], 3), round(o["vFull"], 3))
     sens = pd.DataFrame(srows); sens.to_csv(OUT / "sensitivity.csv", index=False)
     R["sens_L_max"] = sens.L.max(); R["sens_L_nm"] = sens.loc[sens.variant.str.contains("n=m"), "L"].iloc[0]

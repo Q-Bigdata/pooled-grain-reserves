@@ -1,4 +1,7 @@
 import unittest
+from unittest.mock import patch
+
+import numpy as np
 
 import reserve_model as model
 import run_all as analysis
@@ -11,23 +14,41 @@ class UniformPaymentRegression(unittest.TestCase):
         self.assertAlmostEqual(results["vVolSigChan"], 0.63204, places=4)
         self.assertLessEqual(results["brVChan"], 1e-10)
 
-    def test_eight_economy_cycle_is_excluded_from_payment_search(self):
-        spec = dict(analysis.BASE, members="all8")
-        economy, channels = analysis.make(spec)
-        coverage = model.B_pool(channels, spec["eta"], "full")
-        results, details = analysis.analyze(spec, full_output=True)
+    def test_eight_economy_payments(self):
+        results, detail = analysis.analyze(dict(analysis.BASE, members="all8"), full_output=True)
+        args = detail["eco"], detail["Bf"]
+        fixed = 0.06709947292116718
+        _, info, value = analysis.payment_trial(*args, fixed, detail["eF"])
+        self.assertEqual(info["termination"], "two_cycle")
+        self.assertEqual(results["payment_stop"], "two_cycle")
+        self.assertTrue(info["epsilon_pass"])
+        self.assertAlmostEqual(info["max_gain_usd"], 0.5394, places=3)
+        self.assertLessEqual(results["max_gain_usd"], 1.0)
+        self.assertAlmostEqual(results["sigma_u"], 0.06007, places=4)
+        self.assertAlmostEqual(100 * results["vVolSig"] / results["vFull"], 95.2, places=1)
+        for v in (value, info["high_value"]):
+            for best in (results["vVolSig"], results["vVolSig_high"]):
+                self.assertAlmostEqual(100 * (1 - v / best), 1.0, places=1)
 
-        legacy_payment = 0.06007532834886355
-        _, legacy = model.nash(economy, coverage, h_priv=economy.h - legacy_payment, r0=details["eF"])
-        self.assertEqual(legacy["termination"], "two_cycle")
-        self.assertFalse(analysis.certified(legacy))
-        self.assertGreater(legacy["br_residual"], 1e-6)
+    def test_both_cycle_endpoints_must_pass(self):
+        eco, W = analysis.make(dict(analysis.BASE, members="all8"))
+        coverage = model.B_pool(W, 0.5, "full")
+        with patch.object(analysis, "EPSILON_USD", 0.2):
+            _, info, value = analysis.payment_trial(eco, coverage, 0.06709947292116718)
+            self.assertFalse(info["epsilon_pass"])
+            self.assertIsNone(value)
 
-        self.assertTrue(results["convV"])
-        self.assertLessEqual(results["brV"], 1e-10)
-        self.assertGreater(results["rejected_sigma"], 0)
-        self.assertGreater(results["vVolSig"], 8.28)
-        self.assertLessEqual(results["vVolSig"], results["vFull"])
+    def test_deviation_gains_against_independent_best_responses(self):
+        for alpha in (0.0, 0.25):
+            eco, W = analysis.make(dict(analysis.BASE, members="all8", alpha=alpha))
+            B = model.B_pool(W, 0.5, "full")
+            r = np.linspace(0.01, 0.12, eco.N)
+            hp = eco.h - 0.06
+            costs = eco.member_costs(r, B, h_priv=hp)[0]
+            for i, gain in enumerate(analysis.deviation_gains(eco, B, r, 0.06)):
+                t = model.best_response(eco, i, r, B, eco.c, hp)
+                best = model._own_cost(eco, i, t, r, B, eco.c, hp)
+                self.assertAlmostEqual(gain, (costs[i] - best) * analysis.PRICE * 1e6, places=5)
 
 
 if __name__ == "__main__":
