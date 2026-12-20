@@ -559,6 +559,44 @@ def save(fig, name):
 
 
 # ============================================================================ 6. main
+def side_stock_gains(eco, e, Bp, Bn):
+    """Maximum cost saving from national stocks, holding all pledges fixed."""
+    e = np.asarray(e, dtype=float)
+    residual = eco.m - Bp @ e
+    gains = np.zeros(eco.N)
+    for i in range(eco.N):
+        col = Bn[:, i]
+        end = max(0., eco.m[i] - e[i])
+        # Split where any remaining exposure reaches zero. The common
+        # shortage disappears at end and holding cost increases beyond it.
+        cuts = sorted({0., end} | {a / b for a, b in zip(residual, col)
+                                  if b > 0 and 0 < a < b * end})
+        def cost(u):
+            z = np.maximum(residual - col * u, 0.)
+            q = eco.s[i] + eco.K[i] @ z
+            t = e[i] + u
+            return (eco.h[i] * t + .5 * eco.c[i] * t**2
+                    + eco.p[i] * ((1 - eco.alpha) * q * z[i]
+                                  + eco.alpha * max(0., eco.m[i] - t)))
+        candidates = cuts.copy()
+        for lo, hi in zip(cuts, cuts[1:]):
+            mid = (lo + hi) / 2
+            z = np.maximum(residual - col * mid, 0.)
+            q = eco.s[i] + eco.K[i] @ z
+            dz = -col * (z > 0)
+            dq = eco.K[i] @ dz
+            weight = eco.p[i] * (1 - eco.alpha)
+            slope = (eco.h[i] + eco.c[i] * (e[i] + mid) - eco.p[i] * eco.alpha
+                     + weight * (q * dz[i] + dq * z[i]))
+            curvature = eco.c[i] + 2 * weight * dq * dz[i]
+            if curvature > 0:
+                vertex = mid - slope / curvature
+                if lo < vertex < hi:
+                    candidates.append(vertex)
+        gains[i] = cost(0.) - min(map(cost, candidates))
+    return gains
+
+
 def main(make_figures=True):
     test_engine()
     curves, poolsym, sigsym = symmetric_section()
@@ -595,7 +633,7 @@ def main(make_figures=True):
         "qNE": eco.exposures(det["rNE"], Bn)[1], "qFull": qF,
         "own_defl_nat": np.diag(eco.K @ Bn), "own_defl_pool": np.diag(eco.K @ Bf),
         "A_ii_pool": np.diag(rm.lcp_matrix(eco, Bf)),
-        "sigma_i": sig_i, "side_stock_bound": side, "no_side_stock": sig_i >= side - 1e-12,
+        "sigma_i": sig_i, "side_stock_bound": side, "no_side_stock": side_stock_gains(eco, det["eF"], Bf, Bn) <= 1e-12,
         "gain_full_before_dues_USDm": (CNE - CF) * PRICE, "gain_voluntary_USDm": (CNE - CV) * PRICE,
         "tau_USDm": tau * PRICE}, index=names)
     member.to_csv(OUT / "member_table.csv")

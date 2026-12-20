@@ -7,6 +7,19 @@ import reserve_model as model
 import run_all as analysis
 
 
+class SideStockRegression(unittest.TestCase):
+    def test_partner_saturation_can_reverse_marginal_test(self):
+        eco = model.Economy([1., .35], [.5, .5], [1., .35], [1., 360/7],
+                            [1/14, 213/98], [2., 50.], 1.)
+        e = np.array([.1, .3])
+        pool, national = np.eye(2), np.ones((2, 2))
+        marginal = eco.h[0] + eco.c[0] * e[0] - (
+            .5 + eco.K[0] @ (eco.m - e) + (eco.K @ national)[0, 0] * .9)
+        self.assertGreater(marginal, 0.)
+        gains = analysis.side_stock_gains(eco, e, pool, national)
+        self.assertGreaterEqual(gains[0], 33/560 - 1e-12)
+
+
 class UniformPaymentRegression(unittest.TestCase):
     def test_channel_payment_search_can_cross_zero_pledge_plateau(self):
         results = analysis.analyze(analysis.BASE)
