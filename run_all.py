@@ -415,7 +415,7 @@ class LogitEconomy(rm.Economy):
 def logit_check(spec):
     eco_q, W = make(spec)
     eco = LogitEconomy(eco_q.m, eco_q.s, eco_q.n, eco_q.p, eco_q.h, eco_q.c, eco_q.gamma, eco_q.alpha, eco_q.names)
-    Bn = rm.B_national(W, spec["theta"]); Bf = rm.B_pool(W, spec["eta"], "full"); N = eco.N
+    Bn = rm.B_national(W, spec["theta"]); Bc = rm.B_pool(W, spec["eta"], "channels"); Bf = rm.B_pool(W, spec["eta"], "full"); N = eco.N
 
     def br(i, r, B, hp):
         f = lambda t: (lambda rr: hp[i] * t + 0.5 * eco.c[i] * t * t + eco.loss(rr, B)[0][i])(np.where(np.arange(N) == i, t, r))
@@ -433,8 +433,9 @@ def logit_check(spec):
                 break
         return r
     v = lambda r, B: (eco.S0() - eco.system_cost(r, B)) * PRICE
-    rNE = nash(Bn, eco.h, np.zeros(N)); rSO = plan(eco, Bn, warm=rNE); eF = plan(eco, Bf, warm=rSO)
-    return dict(vNE=v(rNE, Bn), vSO=v(rSO, Bn), vFull=v(eF, Bf))
+    rNE = nash(Bn, eco.h, np.zeros(N)); rSO = plan(eco, Bn, warm=rNE); eC = plan(eco, Bc, warm=rSO); eF = plan(eco, Bf, warm=rSO)
+    vNE, vSO, vChan, vFull = v(rNE, Bn), v(rSO, Bn), v(eC, Bc), v(eF, Bf)
+    return dict(vNE=vNE, vSO=vSO, vChan=vChan, vFull=vFull, reach_share=(vFull - vChan) / (vFull - vNE))
 
 
 # ============================================================================ 5. figures

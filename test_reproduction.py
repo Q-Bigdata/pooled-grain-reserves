@@ -50,6 +50,14 @@ class UniformPaymentRegression(unittest.TestCase):
                 best = model._own_cost(eco, i, t, r, B, eco.c, hp)
                 self.assertAlmostEqual(gain, (costs[i] - best) * analysis.PRICE * 1e6, places=5)
 
+    def test_logit_channel_and_reach_share(self):
+        lg = analysis.logit_check(analysis.BASE)
+        self.assertAlmostEqual(lg["vNE"], 0.1767, places=4)
+        self.assertAlmostEqual(lg["vSO"], 0.1831, places=4)
+        self.assertAlmostEqual(lg["vChan"], 0.5415, places=4)
+        self.assertAlmostEqual(lg["vFull"], 4.3837, places=4)
+        self.assertAlmostEqual(100 * lg["reach_share"], 91.3, places=1)
+
 
 if __name__ == "__main__":
     unittest.main()
