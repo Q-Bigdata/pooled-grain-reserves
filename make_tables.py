@@ -59,7 +59,7 @@ for lab, col, d in (("Own deflection, national $(KB)_{ii}$", "own_defl_nat", 4),
                     ("Own curvature in the pool $A_{ii}$", "A_ii_pool", 3), ("Payment $\\sigma_i$", "sigma_i", 4),
                     ("Side-stock bound of Prop.~\\ref{main-prop:ir}(c)", "side_stock_bound", 4),
                     ("Fixed dues component $\\tau_i$ (US\\$m)", "tau_USDm", 3),
-                    ("Gain, voluntary with uniform $\\sigma^*$, before dues (US\\$m)", "gain_voluntary_USDm", 3)):
+                    ("Private gain, uniform $\\sigma^*$, after payment (US\\$m)", "gain_voluntary_USDm", 3)):
     lines.append(lab + " & " + " & ".join(f(v, d) for v in m[col].values) + r" \\")
 (TGT / "diagnostics.tex").write_text(r"\begin{tabular}{@{}l" + "r" * len(m) + "@{}}\n\\toprule\n & " + " & ".join(m.index) +
                                      r" \\" + "\n\\midrule\n" + "\n".join(lines) + "\n\\bottomrule\n\\end{tabular}\n")
