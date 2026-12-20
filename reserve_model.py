@@ -94,7 +94,11 @@ def best_response(eco, i, r, B, cp, hp):
     if eco.alpha > 0:
         bps.append(eco.m[i])
     bps = sorted(set(bps))
-    bps.append(bps[-1] + max(1.0, bps[-1]))     # beyond the last breakpoint: convex holding + constant
+    upper = bps[-1] + max(1.0, bps[-1])
+    if cp[i] > 0 and hp[i] < 0:
+        unconst = -hp[i] / cp[i]
+        upper = max(upper, unconst + max(1.0, unconst))
+    bps.append(upper)                           # beyond the last breakpoint: convex holding + constant
     a = np.array(bps[:-1]); b = np.array(bps[1:]); keep = b - a > 1e-14; a, b = a[keep], b[keep]
     ts = np.concatenate([a, 0.5 * (a + b), b])
     fs = _own_cost_vec(eco, i, ts, base, col, cp, hp)

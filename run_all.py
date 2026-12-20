@@ -435,7 +435,8 @@ def logit_check(spec):
     v = lambda r, B: (eco.S0() - eco.system_cost(r, B)) * PRICE
     rNE = nash(Bn, eco.h, np.zeros(N)); rSO = plan(eco, Bn, warm=rNE); eC = plan(eco, Bc, warm=rSO); eF = plan(eco, Bf, warm=rSO)
     vNE, vSO, vChan, vFull = v(rNE, Bn), v(rSO, Bn), v(eC, Bc), v(eF, Bf)
-    return dict(vNE=vNE, vSO=vSO, vChan=vChan, vFull=vFull, reach_share=(vFull - vChan) / (vFull - vNE))
+    return dict(vNE=vNE, vSO=vSO, vChan=vChan, vFull=vFull, reach_share=(vFull - vChan) / (vFull - vNE),
+                totNE=1000 * rNE.sum(), totSO=1000 * rSO.sum())
 
 
 # ============================================================================ 5. figures
@@ -538,8 +539,9 @@ def fig4(coal_full, coal_chan):
     plt = style()
     fig, ax = plt.subplots(1, 2, figsize=(7.2, 2.7), sharey=False)
     for a, df, ttl in ((ax[0], coal_full, "Full-reach pools"), (ax[1], coal_chan, "Channel-constrained pools")):
-        jit = (np.arange(len(df)) % 7 - 3) * 0.03
-        a.scatter(df["size"] + jit, df.system_value, s=12, color="#7FA7CF", edgecolor="none")
+        sub = df[df["size"] < df["size"].max()]
+        jit = (np.arange(len(sub)) % 7 - 3) * 0.03
+        a.scatter(sub["size"] + jit, sub.system_value, s=12, color="#7FA7CF", edgecolor="none")
         g = df[df["size"] == df["size"].max()]
         a.scatter(g["size"], g.system_value, s=30, color="#C2571A", zorder=5)
         a.annotate("all six", (g["size"].iloc[0], g.system_value.iloc[0]), xytext=(-8, -3), ha="right",

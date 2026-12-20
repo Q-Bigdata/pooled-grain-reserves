@@ -25,7 +25,7 @@ For a quick output check, open `output/results.json`. The baseline keys `vNE`, `
 
 ## Uniform-payment checks
 
-Every uniform-payment comparison in Table 2 uses an epsilon-Nash tolerance of US$1 per member per year. For each member, the code holds other pledges fixed and checks all feasible kinks and stationary points of its piecewise quadratic private cost. It converts the largest saving to annual dollars using 335 dollars per tonne and one million tonnes per Mt. System value excludes transfers.
+Every uniform-payment comparison in Table 3 and Table EC.5 uses an epsilon-Nash tolerance of US$1 per member per year. For each member, the code holds other pledges fixed and checks all feasible kinks and stationary points of its piecewise quadratic private cost. It converts the largest saving to annual dollars using 335 dollars per tonne and one million tonnes per Mt. System value excludes transfers.
 
 Bounded search, a 0.005-unit grid and local refinement compare payments over [-0.15, 0.4]. The search and the fixed baseline payment start at the coordinated profile and use up to 500 sweeps. For a repeated two-cycle, both endpoints must pass the payoff test. The lower system value is used consistently for ranking and regret. Regret is 100 times one minus the ratio of fixed to reoptimized value.
 

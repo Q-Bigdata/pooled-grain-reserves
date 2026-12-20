@@ -63,6 +63,16 @@ class UniformPaymentRegression(unittest.TestCase):
                 best = model._own_cost(eco, i, t, r, B, eco.c, hp)
                 self.assertAlmostEqual(gain, (costs[i] - best) * analysis.PRICE * 1e6, places=5)
 
+    def test_negative_private_holding_cost_upper_piece(self):
+        eco, W = analysis.make(dict(analysis.BASE, members="all8"))
+        B = model.B_pool(W, 0.5, "full")
+        sigma = 0.40
+        r, info = model.nash(eco, B, h_priv=eco.h - sigma, maxit=500)
+        self.assertTrue(info["converged"])
+        self.assertLessEqual(info["br_residual"], 1e-10)
+        gains = analysis.deviation_gains(eco, B, r, sigma)
+        self.assertLessEqual(gains.max(), 1e-6)
+
     def test_logit_channel_and_reach_share(self):
         lg = analysis.logit_check(analysis.BASE)
         self.assertAlmostEqual(lg["vNE"], 0.1767, places=4)
